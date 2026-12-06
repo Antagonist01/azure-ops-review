@@ -1,6 +1,6 @@
 # Ops Review
 
-Ops Review checks an operations CSV for invalid dates, missing values, and duplicate record IDs. Filter the results by status and export the ready rows for reporting. The built-in sample uses synthetic work logs.
+Ops Review checks an operations CSV for invalid dates, missing values, and duplicate record IDs. Select All, Ready, Needs review, or Duplicates to view and export that group. The built-in sample uses synthetic work logs.
 
 ## Run locally
 
@@ -12,7 +12,7 @@ python3 -m venv .venv
 .venv/bin/python -m uvicorn function_app:web --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000. Download the sample CSV or use the sample review on the page. Uploads accept UTF‑8 files up to 512 KB and 2,000 data rows. Include `record_id`, `occurred_on`, `team`, and `duration_minutes` once each, in any order. The export keeps every column in its original order for ready rows. Cells that could be interpreted as spreadsheet formulas are prefixed with an apostrophe.
+Open http://127.0.0.1:8000. Download the sample CSV or use the sample review on the page. Uploads accept UTF‑8 files up to 512 KB and 2,000 data rows. Include `record_id`, `occurred_on`, `team`, and `duration_minutes` once each, in any order. Each export includes all rows matching the selected filter and keeps every column in its original order. Cells that could be interpreted as spreadsheet formulas are prefixed with an apostrophe.
 
 Run the checks with `.venv/bin/python -m unittest discover -s tests -v`.
 
@@ -23,7 +23,7 @@ Run the checks with `.venv/bin/python -m unittest discover -s tests -v`.
 3. To retain batch statistics, create a private Blob Storage container named `review-summaries`. Enable the Function App’s system-assigned managed identity and grant it **Storage Blob Data Contributor** on that container. Set `REPORT_BLOB_ACCOUNT_URL` to the account blob endpoint. Set `REPORT_BLOB_CONTAINER` only for a different container name.
 4. Publish the project using Azure Functions Core Tools. Confirm that signed-out visitors are asked to sign in, then review the synthetic sample on the deployed app.
 
-The upload is processed in memory. Blob Storage retains the review timestamp, record count, and counts by status when enabled. It uses a batch fingerprint to make repeated uploads safe. The browser receives the detailed review and ready-row CSV. The app can still return a review if summary storage is unavailable.
+The upload is processed in memory. Blob Storage retains the review timestamp, record count, and counts by status when enabled. It uses a batch fingerprint to make repeated uploads safe. The browser receives the detailed review and CSV exports. The app can still return a review if summary storage is unavailable.
 
 For local Blob testing, provision the same container in Azurite and set `REPORT_BLOB_CONNECTION_STRING=UseDevelopmentStorage=true` before starting the app.
 

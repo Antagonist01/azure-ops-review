@@ -67,7 +67,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.json()["storage"], "unavailable")
         self.assertIn("OPS-101", response.json()["clean_csv"])
 
-    def test_ready_export_preserves_extra_columns_in_source_order(self):
+    def test_exports_match_each_status_and_preserve_extra_columns(self):
         header = ["reference", "Team", "priority", "record_id", "owner", "duration_minutes",
                   "occurred_on", "notes", "source", "location", "cost", "tag", "ticket", "shift"]
         ready = ["0009", "Logistics", "High", "A-001", "Sam", "035", "2026-12-03",
@@ -85,9 +85,19 @@ class ApiTests(unittest.TestCase):
         report = response.json()
         self.assertEqual(report["counts"], {"ready": 1, "review": 2, "duplicate": 2})
         self.assertNotIn("reference", report["rows"][0])
-        expected = ready.copy()
-        expected[11] = "'=1+1"
-        self.assertEqual(list(csv.reader(io.StringIO(report["clean_csv"]))), [header, expected])
+        for cells in (ready, invalid, malformed, duplicate):
+            cells[11] = "'=1+1"
+        expected = {
+            "all": [ready, invalid, malformed, duplicate, duplicate],
+            "ready": [ready],
+            "review": [invalid, malformed],
+            "duplicate": [duplicate, duplicate],
+        }
+        exports = {**report["exports"], "ready": report["clean_csv"]}
+        for status, expected_rows in expected.items():
+            with self.subTest(status=status):
+                exported = list(csv.reader(io.StringIO(exports[status])))
+                self.assertEqual(exported, [header, *expected_rows])
 
     def test_invalid_and_oversize_requests_do_not_save_a_summary(self):
         with patch("function_app.save_summary") as store:

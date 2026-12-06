@@ -6,7 +6,6 @@ const submit = document.querySelector("#submit");
 const sample = document.querySelector("#sample");
 const download = document.querySelector("#download");
 const downloadLabel = document.querySelector("#download-label");
-const duplicateNote = document.querySelector("#duplicate-note");
 const rows = document.querySelector("#rows");
 const count = document.querySelector("#row-count");
 const message = document.querySelector("#message");
@@ -21,6 +20,7 @@ const pageNumber = document.querySelector("#page-number");
 
 const pageSize = 25;
 const labels = { ready: "Ready", review: "Needs review", duplicate: "Duplicate" };
+const exportScopes = { all: "all", ready: "ready", review: "needs review", duplicate: "duplicates" };
 let report;
 let selectedFile;
 let filter = "all";
@@ -88,13 +88,19 @@ function showMessage(text, error = false) {
   message.classList.toggle("error", error);
 }
 
+function csvForFilter() {
+  return filter === "ready" ? report?.clean_csv : report?.exports?.[filter];
+}
+
 function filterRows(status) {
   filter = status;
   page = 1;
-  duplicateNote.hidden = status !== "duplicate";
   for (const option of filters) {
     option.setAttribute("aria-pressed", String(option.dataset.filter === status));
   }
+  const exportCount = status === "all" ? report.total : report.counts[status];
+  downloadLabel.textContent = `Export ${exportScopes[status]} (${exportCount.toLocaleString()})`;
+  download.disabled = !exportCount || !csvForFilter();
   renderRows();
 }
 
@@ -112,7 +118,7 @@ async function loadReport(source) {
   batch.textContent = source?.name ?? "Sample operations log";
   for (const panel of resultPanels) panel.hidden = true;
   download.disabled = true;
-  downloadLabel.textContent = "Export ready rows";
+  downloadLabel.textContent = "Export CSV";
   submit.disabled = true;
   result.setAttribute("aria-busy", "true");
   showMessage(source ? "Reviewing CSV…" : "Loading sample…");
@@ -132,11 +138,6 @@ async function loadReport(source) {
     }
     filterRows("all");
     for (const panel of resultPanels) panel.hidden = false;
-    const readyCount = report.counts.ready;
-    download.disabled = !readyCount;
-    if (readyCount) {
-      downloadLabel.textContent = `Export ${readyCount.toLocaleString()} ready ${readyCount === 1 ? "row" : "rows"}`;
-    }
     showMessage(report.storage === "unavailable" ? "Review complete. The cloud summary could not be saved." : "");
   } catch (error) {
     if (!controller.signal.aborted) {
@@ -158,11 +159,12 @@ form.addEventListener("submit", event => {
 });
 sample.addEventListener("click", () => loadReport());
 download.addEventListener("click", () => {
-  if (!report?.clean_csv) return;
-  const address = URL.createObjectURL(new Blob([report.clean_csv], { type: "text/csv;charset=utf-8" }));
+  const csv = csvForFilter();
+  if (download.disabled || !csv) return;
+  const address = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = address;
-  link.download = "ops-ready-rows.csv";
+  link.download = `ops-${exportScopes[filter].replace(" ", "-")}-rows.csv`;
   link.click();
   setTimeout(() => URL.revokeObjectURL(address), 1000);
 });

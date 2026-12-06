@@ -77,7 +77,6 @@ h2 { font-size: 1.25rem; letter-spacing: -.025em; }
 .metric.duplicate { background: #eeebf5; }
 .table-panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 .table-tools { padding: 10px 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
-.filter-note { padding: 0 12px 10px; color: var(--muted); font-size: .76rem; }
 .filters { display: flex; flex-wrap: wrap; gap: 5px; }
 .filters button { background: transparent; color: var(--muted); border: 1px solid transparent; }
 .filters button[aria-pressed=true] { background: #e9edfc; color: #1c3b9a; border-color: #d5def7; }

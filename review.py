@@ -2,7 +2,6 @@ import csv
 import io
 import re
 from collections import Counter
-from collections.abc import Iterable
 from datetime import date
 
 COLUMNS = ("record_id", "occurred_on", "team", "duration_minutes")
@@ -58,19 +57,25 @@ def review_csv(data: bytes) -> dict:
         raise ValueError("The file needs at least one data row.")
 
     counts = Counter(row["record_id"] for row in rows if RECORD_ID.fullmatch(row["record_id"]))
-    totals = {"ready": 0, "review": 0, "duplicate": 0}
-    for row in rows:
+    rows_by_status = {"ready": [], "review": [], "duplicate": []}
+    for row, cells in zip(rows, source_rows, strict=True):
         repeated = counts[row["record_id"]] > 1
         status = "review" if row["issues"] else "duplicate" if repeated else "ready"
         if repeated:
             row["issues"].append("This record ID appears more than once.")
         row["status"] = status
-        totals[status] += 1
+        rows_by_status[status].append(cells)
 
-    ready_rows = (cells for row, cells in zip(rows, source_rows, strict=True) if row["status"] == "ready")
     return {
-        "total": len(rows), "counts": totals, "rows": rows,
-        "clean_csv": clean_csv(header, ready_rows),
+        "total": len(rows),
+        "counts": {status: len(cells) for status, cells in rows_by_status.items()},
+        "rows": rows,
+        "clean_csv": write_csv(header, rows_by_status["ready"]),
+        "exports": {
+            "all": write_csv(header, source_rows),
+            "review": write_csv(header, rows_by_status["review"]),
+            "duplicate": write_csv(header, rows_by_status["duplicate"]),
+        },
     }
 
 
@@ -110,9 +115,9 @@ def spreadsheet_text(value: str) -> str:
     return value
 
 
-def clean_csv(header: list[str], ready_rows: Iterable[list[str]]) -> str:
+def write_csv(header: list[str], rows: list[list[str]]) -> str:
     target = io.StringIO(newline="")
     writer = csv.writer(target)
     writer.writerow(map(spreadsheet_text, header))
-    writer.writerows(map(spreadsheet_text, row) for row in ready_rows)
+    writer.writerows(map(spreadsheet_text, row) for row in rows)
     return target.getvalue()
