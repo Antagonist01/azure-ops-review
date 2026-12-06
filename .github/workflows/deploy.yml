@@ -48,7 +48,7 @@ jobs:
           else
             echo 'A newer main revision will deploy through its own workflow.'
           fi
-      - uses: azure/login@8216e11d8cd9b42fe925c852af8e76311ff067ac # v2
+      - uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
         if: steps.revision.outputs.current == 'true'
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
