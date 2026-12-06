@@ -49,14 +49,14 @@
             <h2 id="result-title">Batch review</h2>
             <p id="batch-name">Loading sample</p>
           </div>
-          <button id="download" class="secondary" type="button" disabled>Export ready rows <span aria-hidden="true">↓</span></button>
+          <button id="download" class="secondary" type="button" disabled><span id="download-label">Export ready rows</span> <span aria-hidden="true">↓</span></button>
         </header>
         <p id="message" role="status" hidden></p>
         <div class="metrics" aria-label="Review summary" hidden>
           <div class="metric"><span>Records</span><strong id="total">—</strong></div>
           <div class="metric ready"><span>Ready</span><strong id="ready">—</strong></div>
           <div class="metric review"><span>Needs review</span><strong id="review">—</strong></div>
-          <div class="metric duplicate"><span>Duplicate IDs</span><strong id="duplicate">—</strong></div>
+          <div class="metric duplicate"><span>Duplicate rows by record ID</span><strong id="duplicate">—</strong></div>
         </div>
         <div class="table-panel" hidden>
           <div class="table-tools">
@@ -68,6 +68,7 @@
             </div>
             <p id="row-count" aria-live="polite"></p>
           </div>
+          <p id="duplicate-note" class="filter-note" hidden>Rows with repeated record IDs are excluded from the export.</p>
           <div class="table-wrap" tabindex="0" aria-label="Review results table">
             <table>
               <thead><tr><th scope="col">Row</th><th scope="col">Record</th><th scope="col">Team</th><th scope="col">Date</th><th scope="col">Minutes</th><th scope="col">Status</th><th scope="col">Issues</th></tr></thead>

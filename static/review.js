@@ -5,6 +5,8 @@ const form = document.querySelector("#upload-form");
 const submit = document.querySelector("#submit");
 const sample = document.querySelector("#sample");
 const download = document.querySelector("#download");
+const downloadLabel = document.querySelector("#download-label");
+const duplicateNote = document.querySelector("#duplicate-note");
 const rows = document.querySelector("#rows");
 const count = document.querySelector("#row-count");
 const message = document.querySelector("#message");
@@ -89,6 +91,7 @@ function showMessage(text, error = false) {
 function filterRows(status) {
   filter = status;
   page = 1;
+  duplicateNote.hidden = status !== "duplicate";
   for (const option of filters) {
     option.setAttribute("aria-pressed", String(option.dataset.filter === status));
   }
@@ -109,6 +112,7 @@ async function loadReport(source) {
   batch.textContent = source?.name ?? "Sample operations log";
   for (const panel of resultPanels) panel.hidden = true;
   download.disabled = true;
+  downloadLabel.textContent = "Export ready rows";
   submit.disabled = true;
   result.setAttribute("aria-busy", "true");
   showMessage(source ? "Reviewing CSV…" : "Loading sample…");
@@ -128,7 +132,11 @@ async function loadReport(source) {
     }
     filterRows("all");
     for (const panel of resultPanels) panel.hidden = false;
-    download.disabled = !report.counts.ready;
+    const readyCount = report.counts.ready;
+    download.disabled = !readyCount;
+    if (readyCount) {
+      downloadLabel.textContent = `Export ${readyCount.toLocaleString()} ready ${readyCount === 1 ? "row" : "rows"}`;
+    }
     showMessage(report.storage === "unavailable" ? "Review complete. The cloud summary could not be saved." : "");
   } catch (error) {
     if (!controller.signal.aborted) {
