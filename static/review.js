@@ -3,8 +3,10 @@ const zone = document.querySelector("#drop-zone");
 const fileLabel = document.querySelector("#file-label");
 const form = document.querySelector("#upload-form");
 const submit = document.querySelector("#submit");
-const mappingForm = document.querySelector("#column-mapping");
-const mappingFields = [...mappingForm.querySelectorAll("select")];
+const rulesPanel = document.querySelector("#column-rules");
+const addRule = document.querySelector("#add-rule");
+const sheetField = document.querySelector("#sheet-field");
+const sheetSelect = document.querySelector("#sheet");
 const mappingStatus = document.querySelector("#mapping-status");
 const sample = document.querySelector("#sample");
 const download = document.querySelector("#download");
@@ -26,7 +28,8 @@ const labels = { ready: "Ready", review: "Needs review", duplicate: "Duplicate" 
 const exportScopes = { all: "all", ready: "ready", review: "needs review", duplicate: "duplicates" };
 let report;
 let selectedFile;
-let suggestedColumns;
+let columns = [];
+let sheetIndex = 0;
 let inspecting;
 let filter = "all";
 let page = 1;
@@ -38,59 +41,119 @@ function showMappingStatus(text, error = false) {
   mappingStatus.classList.toggle("error", error);
 }
 
-function updateSubmit() {
-  const selections = mappingFields.map(field => field.value);
-  const complete = !mappingForm.hidden && selections.every(Boolean);
-  const repeated = complete && new Set(selections).size !== selections.length;
-  submit.disabled = !selectedFile || !!pending || !complete || repeated;
-  if (!mappingForm.hidden) {
-    showMappingStatus(repeated ? "Choose a different column for each field." : "", repeated);
+const ruleTypes = { text: "Text", id: "ID", date: "Date (YYYY-MM-DD)", integer: "Whole number ≥ 0", number: "Number", email: "Email" };
+const defaults = { record_id: "id", occurred_on: "date", team: "text", duration_minutes: "integer" };
+
+function addColumnRule(name = "", kind = "text", required = true, unique = false) {
+  const item = document.createElement("fieldset");
+  item.className = "column-rule";
+  const legend = document.createElement("legend");
+  legend.textContent = "Column rule";
+  item.append(legend);
+  for (const [label, control] of [["Header name", document.createElement("input")], ["Check", document.createElement("select")]]) {
+    const wrapper = document.createElement("label");
+    wrapper.textContent = label;
+    if (control.tagName === "INPUT") {
+      control.value = name;
+      control.maxLength = 150;
+      control.placeholder = "e.g. customer_id";
+      control.setAttribute("list", "file-headers");
+      control.className = "rule-name";
+    } else {
+      for (const [value, text] of Object.entries(ruleTypes)) control.add(new Option(text, value));
+      control.value = kind;
+      control.className = "rule-type";
+    }
+    wrapper.append(control);
+    item.append(wrapper);
   }
+  const checks = document.createElement("div");
+  checks.className = "rule-checks";
+  for (const [label, key, checked] of [["Required", "required", required], ["Unique", "unique", unique]]) {
+    const wrapper = document.createElement("label");
+    const control = document.createElement("input");
+    control.type = "checkbox";
+    control.className = `rule-${key}`;
+    control.checked = checked;
+    wrapper.append(control, label);
+    checks.append(wrapper);
+  }
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "text-button";
+  remove.textContent = "Remove";
+  remove.setAttribute("aria-label", "Remove column rule");
+  remove.addEventListener("click", () => { item.remove(); updateSubmit(); });
+  checks.append(remove);
+  item.append(checks);
+  rulesPanel.append(item);
+  updateSubmit();
 }
 
-async function selectFile(value) {
-  inspecting?.abort();
-  selectedFile = value;
-  suggestedColumns = undefined;
-  mappingForm.hidden = true;
-  fileLabel.textContent = value?.name ?? "Choose or drop a CSV";
-  showMappingStatus(value ? "Reading column names…" : "");
-  updateSubmit();
-  if (!value) return;
+function currentRules() {
+  return [...rulesPanel.querySelectorAll(".column-rule")].map(item => ({
+    name: item.querySelector(".rule-name").value.trim(), type: item.querySelector(".rule-type").value,
+    required: item.querySelector(".rule-required").checked, unique: item.querySelector(".rule-unique").checked,
+  }));
+}
 
+function updateSubmit() {
+  const rules = currentRules();
+  const names = rules.map(rule => rule.name.toLowerCase());
+  const available = columns.map(name => name.trim().toLowerCase());
+  const invalid = !rules.length || names.some(name => !available.includes(name)) || new Set(names).size !== names.length;
+  submit.disabled = !selectedFile || !!pending || !!inspecting || invalid;
+  addRule.disabled = rules.length >= 50;
+  if (selectedFile && !inspecting) showMappingStatus(invalid ? "Each rule needs a different header name from your file." : "");
+}
+
+async function selectFile(value, sheet = 0) {
+  inspecting?.abort();
+  pending?.abort();
+  pending = undefined;
+  result.setAttribute("aria-busy", "false");
+  selectedFile = value;
+  sheetIndex = sheet;
+  columns = [];
+  fileLabel.textContent = value?.name ?? "Choose CSV or Excel";
   const controller = new AbortController();
   inspecting = controller;
+  showMappingStatus(value ? "Reading your spreadsheet…" : "");
+  updateSubmit();
+  if (!value) { inspecting = undefined; return; }
   try {
-    if (value.size > 512 * 1024) throw new Error("Choose a CSV file under 512 KB.");
-    const response = await fetch("/api/columns", { method: "POST", body: value, signal: controller.signal });
+    if (value.size > 512 * 1024) throw new Error("Choose a file under 512 KB.");
+    const format = value.name.toLowerCase().split(".").pop();
+    if (!["csv", "xlsx"].includes(format)) throw new Error("Choose CSV or Excel .xlsx. Save older .xls files as .xlsx first.");
+    const response = await fetch(`/api/inspect?format=${format}&sheet=${sheet}`, { method: "POST", body: value, signal: controller.signal });
     const data = await response.json().catch(() => null);
     if (controller.signal.aborted) return;
-    if (!response.ok || !data) throw new Error(data?.detail || "Couldn’t read the columns. Choose the file again.");
-    suggestedColumns = data.suggested;
-    const names = new Set();
-    const duplicateNames = new Set();
-    for (const name of data.columns.map(name => name.trim())) {
-      if (names.has(name)) duplicateNames.add(name);
-      names.add(name);
-    }
-    for (const field of mappingFields) {
-      field.replaceChildren(new Option("Choose a column", ""));
-      data.columns.forEach((name, index) => {
-        const label = name.trim();
-        const option = label && !duplicateNames.has(label) ? label : `${label || "Unnamed"} (column ${index + 1})`;
-        field.add(new Option(option, index));
-      });
-      field.value = suggestedColumns[field.dataset.field] ?? "";
-    }
-    mappingForm.hidden = false;
-    updateSubmit();
+    if (!response.ok || !data) throw new Error(data?.detail || "Couldn’t read this spreadsheet. Try saving it again.");
+    columns = data.columns;
+    sheetField.hidden = !data.sheets.length;
+    sheetSelect.replaceChildren(...data.sheets.map((name, index) => new Option(name, index)));
+    sheetSelect.value = sheet;
+    let suggestions = document.querySelector("#file-headers");
+    if (!suggestions) { suggestions = document.createElement("datalist"); suggestions.id = "file-headers"; form.append(suggestions); }
+    suggestions.replaceChildren(...columns.map(name => new Option(name)));
+    const existing = currentRules();
+    rulesPanel.replaceChildren();
+    const configured = columns.map(name => existing.find(rule => rule.name.toLowerCase() === name.trim().toLowerCase()) ||
+      { name, type: defaults[name.trim().toLowerCase()] || "text", required: true, unique: name.trim().toLowerCase() === "record_id" });
+    for (const rule of configured) addColumnRule(rule.name, rule.type, rule.required, rule.unique);
   } catch (error) {
     if (!controller.signal.aborted) showMappingStatus(error.message, true);
+  } finally {
+    if (inspecting === controller) { inspecting = undefined; if (columns.length) updateSubmit(); }
   }
 }
 
 file.addEventListener("change", () => selectFile(file.files[0]));
-mappingForm.addEventListener("change", updateSubmit);
+sheetSelect.addEventListener("change", () => selectFile(selectedFile, Number(sheetSelect.value)));
+rulesPanel.addEventListener("input", updateSubmit);
+addRule.addEventListener("click", () => addColumnRule());
+for (const [name, type] of Object.entries(defaults)) addColumnRule(name, type, true, name === "record_id");
+
 zone.addEventListener("dragover", event => {
   event.preventDefault();
   zone.classList.add("dragging");
@@ -115,10 +178,13 @@ function renderRows() {
   for (const row of matching.slice(start, start + pageSize)) {
     const tr = rows.insertRow();
     tr.setAttribute("role", "row");
-    for (const value of [row.row, row.record_id, row.team, row.occurred_on, row.duration_minutes]) {
-      tr.insertCell().textContent = value === "" || value == null ? "—" : value;
-    }
-    tr.cells[1].className = "record-id";
+    tr.insertCell().textContent = row.row;
+    report.columns.forEach((name, index) => {
+      const cell = tr.insertCell();
+      cell.className = "data-cell";
+      cell.dataset.label = name;
+      cell.textContent = row.cells[index] || "—";
+    });
     const badge = document.createElement("span");
     badge.className = `badge ${row.status}`;
     badge.textContent = labels[row.status];
@@ -128,16 +194,13 @@ function renderRows() {
     const issues = tr.insertCell();
     issues.className = row.issues.length ? "record-issues" : "record-issues no-issues";
     issues.textContent = row.issues.join(" ") || "—";
-    const details = tr.insertCell();
-    details.className = "mobile-details";
-    details.textContent = [row.team, row.occurred_on,
-      row.duration_minutes == null ? "" : `${row.duration_minutes} min`, `Row ${row.row}`].filter(Boolean).join(" · ");
+
   }
   if (!matching.length) {
     const tr = rows.insertRow();
     tr.setAttribute("role", "row");
     const cell = tr.insertCell();
-    cell.colSpan = 7;
+    cell.colSpan = (report?.columns.length || 0) + 3;
     cell.textContent = report ? "No records match this filter." : "Upload a CSV or try the sample.";
   }
   pager.hidden = pages === 1;
@@ -174,7 +237,7 @@ for (const option of filters) {
 previous.addEventListener("click", () => { page -= 1; renderRows(); });
 next.addEventListener("click", () => { page += 1; renderRows(); });
 
-async function loadReport(source, mapping) {
+async function loadReport(source) {
   pending?.abort();
   const controller = new AbortController();
   pending = controller;
@@ -187,17 +250,23 @@ async function loadReport(source, mapping) {
   result.setAttribute("aria-busy", "true");
   showMessage(source ? "Reviewing CSV…" : "Loading sample…");
   try {
-    if (source?.size > 512 * 1024) throw new Error("Choose a CSV file under 512 KB.");
-    const response = await fetch(source ? "/api/review" : "/api/sample", {
-      method: source ? "POST" : "GET",
-      body: source,
-      headers: mapping ? { "X-Column-Mapping": mapping.join(",") } : undefined,
+    if (source?.size > 512 * 1024) throw new Error("Choose a file under 512 KB.");
+    const format = source?.name.toLowerCase().split(".").pop() || "csv";
+    const response = await fetch(`/api/validate?format=${format}&sheet=${source ? sheetIndex : 0}`, {
+      method: "POST",
+      body: source || await (await fetch("/api/sample.csv")).blob(),
+      headers: { "X-Validation-Rules": encodeURIComponent(JSON.stringify(source ? currentRules() : Object.entries(defaults).map(([name, type]) => ({name, type, required: true, unique: name === "record_id"})))) },
       signal: controller.signal,
     });
     const data = await response.json().catch(() => null);
     if (!response.ok || !data) throw new Error(data?.detail || "The review couldn’t finish. Try again.");
     if (controller.signal.aborted) return;
     report = data;
+    const heading = document.createElement("tr");
+    for (const title of ["Row", ...report.columns, "Status", "Issues"]) {
+      const cell = document.createElement("th"); cell.scope = "col"; cell.textContent = title; heading.append(cell);
+    }
+    document.querySelector("#result-head").replaceChildren(heading);
     for (const [name, value] of Object.entries({ total: report.total, ...report.counts })) {
       document.getElementById(name).textContent = value.toLocaleString();
     }
@@ -221,9 +290,7 @@ async function loadReport(source, mapping) {
 form.addEventListener("submit", event => {
   event.preventDefault();
   if (submit.disabled) return;
-  const mapping = mappingFields.map(field => Number(field.value));
-  const changed = mappingFields.some((field, index) => mapping[index] !== suggestedColumns[field.dataset.field]);
-  loadReport(selectedFile, changed ? mapping : undefined);
+  loadReport(selectedFile);
 });
 sample.addEventListener("click", () => loadReport());
 download.addEventListener("click", () => {

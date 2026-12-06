@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import unquote
 
 import azure.functions as func
 from fastapi import FastAPI, HTTPException, Request, Response
@@ -8,6 +9,7 @@ from starlette.concurrency import run_in_threadpool
 
 from review import COLUMNS, MAX_BYTES, SAMPLE, inspect_csv, review_csv
 from storage import save_summary
+from spreadsheet import read_sheet, parse_rules, validate_sheet
 
 STATIC = Path(__file__).parent / "static"
 
@@ -40,7 +42,7 @@ async def read_csv_body(request: Request) -> bytes:
     data = bytearray()
     async for chunk in request.stream():
         if len(chunk) + len(data) > MAX_BYTES:
-            raise HTTPException(status_code=413, detail="Choose a CSV file under 512 KB.")
+            raise HTTPException(status_code=413, detail="Choose a file under 512 KB.")
         data.extend(chunk)
     return bytes(data)
 
@@ -70,4 +72,28 @@ async def review(request: Request):
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
     report["storage"] = await run_in_threadpool(save_summary, raw, report, mapping)
+    return JSONResponse(report, headers={"Cache-Control": "no-store"})
+
+
+@web.post("/api/inspect")
+async def inspect(request: Request, format: str = "csv", sheet: int = 0):
+    try:
+        header, _, sheets = await run_in_threadpool(read_sheet, await read_csv_body(request), format, sheet)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    return JSONResponse({"columns": header, "sheets": sheets}, headers={"Cache-Control": "no-store"})
+
+
+@web.post("/api/validate")
+async def validate(request: Request, format: str = "csv", sheet: int = 0):
+    raw = await read_csv_body(request)
+    try:
+        header, source_rows, _ = await run_in_threadpool(read_sheet, raw, format, sheet)
+        rule_text = unquote(request.headers.get("x-validation-rules", ""))
+        rules = parse_rules(rule_text, header)
+        report = await run_in_threadpool(validate_sheet, header, source_rows, rules)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    fingerprint = raw + rule_text.encode() + str(sheet).encode()
+    report["storage"] = await run_in_threadpool(save_summary, fingerprint, report)
     return JSONResponse(report, headers={"Cache-Control": "no-store"})

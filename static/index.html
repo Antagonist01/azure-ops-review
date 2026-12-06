@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f4f1eb">
-  <title>Ops Review · CSV validation</title>
+  <title>Ops Review · Spreadsheet validation</title>
   <link rel="stylesheet" href="/static/styles.css">
   <script src="/static/review.js" defer></script>
 </head>
@@ -18,35 +18,28 @@
 
   <main>
     <section class="intro" aria-labelledby="title">
-      <h1 id="title">Review an<br>operations CSV.</h1>
+      <h1 id="title">Review an<br>spreadsheet.</h1>
       <p>Find duplicates and invalid rows, then export the records you choose.</p>
     </section>
 
     <div class="workspace">
       <section class="upload-card" aria-labelledby="upload-title">
-        <h2 id="upload-title">Upload an operations CSV</h2>
-        <p id="upload-guide">Use a UTF‑8 work log with the four fields below. You can match them to your own column names. Extra columns are kept in the export.</p>
-        <div class="required">
-          <h3>Required fields</h3>
-          <ul><li>record_id</li><li>occurred_on</li><li>team</li><li>duration_minutes</li></ul>
-          <a class="sample-link" href="/api/sample.csv" download>Download sample CSV <span aria-hidden="true">↓</span></a>
-        </div>
+        <h2 id="upload-title">Upload a spreadsheet</h2>
+        <p id="upload-guide">Upload a CSV or Excel .xlsx file. Set a rule for each column you want to check. Header names match automatically.</p>
+        <a class="sample-link" href="/api/sample.csv" download>Download sample CSV ↓</a>
         <form id="upload-form">
           <label id="drop-zone" class="drop-zone">
-            <input id="file" type="file" accept=".csv,text/csv" aria-describedby="upload-guide">
+            <input id="file" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="upload-guide">
             <span class="upload-mark" aria-hidden="true">↑</span>
-            <strong id="file-label">Choose or drop a CSV</strong>
+            <strong id="file-label">Choose CSV or Excel</strong>
             <small>Up to 512 KB · 2,000 records</small>
           </label>
-          <fieldset id="column-mapping" hidden>
-            <legend>Match your columns</legend>
-            <div><label for="map-record">Record ID</label><select id="map-record" data-field="record_id"></select></div>
-            <div><label for="map-date">Date</label><select id="map-date" data-field="occurred_on"></select></div>
-            <div><label for="map-team">Team</label><select id="map-team" data-field="team"></select></div>
-            <div><label for="map-duration">Duration (minutes)</label><select id="map-duration" data-field="duration_minutes"></select></div>
-          </fieldset>
+          <div id="sheet-field" hidden><label for="sheet">Worksheet</label><select id="sheet"></select></div>
+          <p id="rule-guide">Choose the column name, its expected type, and whether values must be filled in or unique.</p>
+          <div class="rules-toolbar"><h3>Validation rules</h3><button id="add-rule" class="secondary" type="button">Add column +</button></div>
+          <div id="column-rules"></div>
           <p id="mapping-status" role="status" hidden></p>
-          <button id="submit" class="primary" disabled>Review CSV <span aria-hidden="true">→</span></button>
+          <button id="submit" class="primary" disabled>Review file <span aria-hidden="true">→</span></button>
         </form>
         <button id="sample" class="text-button" type="button">Review the sample instead</button>
       </section>
@@ -64,7 +57,7 @@
           <div class="metric"><span>Records</span><strong id="total">—</strong></div>
           <div class="metric ready"><span>Ready</span><strong id="ready">—</strong></div>
           <div class="metric review"><span>Needs review</span><strong id="review">—</strong></div>
-          <div class="metric duplicate"><span>Duplicate rows by record ID</span><strong id="duplicate">—</strong></div>
+          <div class="metric duplicate"><span>Duplicate rows</span><strong id="duplicate">—</strong></div>
         </div>
         <div class="table-panel" hidden>
           <div class="table-tools">
@@ -78,7 +71,7 @@
           </div>
           <div class="table-wrap" tabindex="0" aria-label="Review results table">
             <table role="table" aria-label="Reviewed records">
-              <thead><tr><th scope="col">Row</th><th scope="col">Record</th><th scope="col">Team</th><th scope="col">Date</th><th scope="col">Minutes</th><th scope="col">Status</th><th scope="col">Issues</th></tr></thead>
+              <thead id="result-head"></thead>
               <tbody id="rows" role="rowgroup"></tbody>
             </table>
           </div>

@@ -1,6 +1,6 @@
 # Ops Review
 
-Ops Review checks an operations CSV for invalid dates, missing values, and duplicate record IDs. Select All, Ready, Needs review, or Duplicates to view and export that group. The built-in sample uses synthetic work logs.
+Ops Review checks CSV and Excel spreadsheets against editable column rules. Select All, Ready, Needs review, or Duplicates to view and export that group. The built-in sample uses synthetic work logs.
 
 ## Run locally
 
@@ -12,9 +12,13 @@ python3 -m venv .venv
 .venv/bin/python -m uvicorn function_app:web --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000. Download the sample CSV or review it directly on the page. Uploads accept UTF‑8 files up to 512 KB and 2,000 data rows. Match four fields to your file's columns in the upload panel. Exact matches for `record_id`, `occurred_on`, `team`, and `duration_minutes` are filled in automatically.
+Open http://127.0.0.1:8000. Upload a UTF-8 CSV or Excel `.xlsx` workbook up to 512 KB and 2,000 records. Choose a worksheet for Excel files. The first row must contain unique header names. Older `.xls` files need to be saved as `.xlsx` first.
 
-Each export includes every row matching the selected filter and keeps the original columns in order. **Needs review** also adds the original row number and the reasons it was flagged. The row number counts the header as row 1 and includes any blank rows. When fixing the export for re-upload, you can remove the added review columns. Cells that could be interpreted as spreadsheet formulas are prefixed with an apostrophe.
+Each imported column gets an editable rule. Match its name to the spreadsheet header, choose Text, ID, Date, Email, Number, or a non-negative Whole number, then choose whether values are Required or Unique. Header matching ignores case and surrounding spaces. Add or remove rules to choose which columns are checked, up to 50 columns. Extra columns stay in the output. Text rules check presence when Required is selected. Use more specific types for format checks.
+
+The built-in operations sample starts with four rules. Any duplicate value in a column marked Unique is flagged. A row with invalid values goes to Needs review, including its duplicate warnings.
+
+Each CSV export includes all rows matching the selected filter and keeps the source columns. Needs review adds original row numbers and the reasons for each flag. Correct those values, then upload again. Excel dates are read as calendar dates. Formula cells must be replaced with their calculated values before review. Exported cells that could be interpreted as spreadsheet formulas receive an apostrophe. Excel import preserves cell values, while CSV exports contain plain data.
 
 Run the checks with `.venv/bin/python -m unittest discover -s tests -v`.
 
@@ -32,6 +36,8 @@ The upload is processed in memory. Blob Storage retains the review timestamp, re
 For local Blob testing, provision the same container in Azurite and set `REPORT_BLOB_CONNECTION_STRING=UseDevelopmentStorage=true` before starting the app.
 
 ## Change notes
+
+- Replaced fixed field mapping with editable validation rules, added Excel worksheet import, and made result columns follow the file headers. IDs stay on one line on wider screens, and mobile results show each value beneath its header label.
 
 - Added column mapping, original row numbers and reasons in the Needs review export, and automated Azure deployments from GitHub.
 - Added the initial CSV review dashboard, a Python Azure Functions entry point, and optional aggregate summaries in Azure Blob Storage.

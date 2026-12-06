@@ -2,3 +2,6 @@ azure-functions>=1.20,<2
 azure-identity>=1.17,<2
 azure-storage-blob>=12.20,<13
 fastapi>=0.115,<1
+
+openpyxl>=3.1.5,<4
+defusedxml>=0.7,<1

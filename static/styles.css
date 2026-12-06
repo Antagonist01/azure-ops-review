@@ -131,3 +131,34 @@ td:nth-child(2), td:nth-child(3) { overflow-wrap: anywhere; max-width: 145px; }
   .record-issues { grid-row: 3; min-width: 0; }
   .mobile-details, .record-issues, td[colspan] { grid-column: 1 / -1; overflow-wrap: anywhere; }
 }
+
+.workspace { grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); }
+#rule-guide { margin-block: 16px 10px; }
+.rules-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block: 12px; }
+.rules-toolbar h3 { font-size: .92rem; }
+#column-rules { max-height: 540px; overflow-y: auto; padding: 3px; scrollbar-gutter: stable; }
+.column-rule { display: grid; gap: 8px; min-width: 0; margin: 0 0 12px; padding: 12px; border: 1px solid #bac6ae; border-radius: 8px; }
+.column-rule legend { font-size: .75rem; color: var(--muted); padding-inline: 4px; }
+.column-rule > label, #sheet-field { display: grid; gap: 5px; min-width: 0; font-size: .8rem; }
+.column-rule input:not([type=checkbox]), .column-rule select, #sheet { min-width: 0; width: 100%; min-height: 42px; border: 1px solid #87937e; border-radius: 6px; padding: 8px; background: var(--panel); color: var(--ink); }
+.rule-checks { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: .76rem; }
+.rule-checks label { display: flex; align-items: center; min-height: 32px; gap: 4px; }
+.rule-checks input { accent-color: var(--blue); }
+#sheet-field { margin-top: 14px; }
+.table-wrap { max-width: 100%; }
+table { width: max-content; min-width: 100%; }
+th, td { max-width: 280px; }
+td.data-cell { white-space: nowrap; overflow-wrap: normal; max-width: none; }
+.record-issues { max-width: 360px; white-space: normal; }
+@media (max-width: 730px) {
+  .workspace { grid-template-columns: minmax(0, 1fr); }
+  table, tbody { width: 100%; }
+  tbody tr { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  tbody tr > td:first-child { display: block; grid-row: auto; grid-column: auto; }
+  tbody tr > td:first-child::before { content: 'Row '; }
+  tbody td.data-cell { display: grid; grid-template-columns: minmax(80px, 35%) minmax(0, 1fr); gap: 12px; grid-row: auto; grid-column: auto; max-width: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+  td.data-cell::before { content: attr(data-label); color: var(--muted); font-size: .76rem; font-weight: 400; }
+  .record-status, .record-issues { grid-row: auto; grid-column: auto; max-width: none; }
+  td.data-cell { min-width: 0; font-weight: 500; }
+  .result-header { flex-wrap: wrap; }
+}
