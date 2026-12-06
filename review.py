@@ -32,7 +32,9 @@ def review_csv(data: bytes) -> dict:
         reader = csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
         header = [value.strip().lower() for value in next(reader, [])]
         if len(header) != len(COLUMNS) or set(header) != set(COLUMNS):
-            raise ValueError("Use the four column names from the sample CSV.")
+            raise ValueError(
+                "This file uses a different format. Download the sample CSV and use its four column names."
+            )
 
         rows = []
         for number, cells in enumerate(reader, start=2):

@@ -28,7 +28,7 @@ a, .text-button { color: var(--blue); }
 }
 .brand { display: inline-flex; align-items: center; gap: 10px; color: var(--ink); font-weight: 750; text-decoration: none; }
 .brand-mark { display: grid; place-items: center; width: 30px; height: 30px; background: #cde4a1; border-radius: 8px; }
-.sample-link { text-underline-offset: 3px; font-size: .86rem; font-weight: 650; }
+.sample-link { display: inline-block; margin-top: 10px; text-underline-offset: 3px; font-size: .86rem; font-weight: 650; }
 main { max-width: 1600px; margin: auto; padding: 0 clamp(20px, 5vw, 78px) 55px; }
 .intro {
   padding: clamp(32px, 6vw, 86px) 0 clamp(25px, 4vw, 52px);

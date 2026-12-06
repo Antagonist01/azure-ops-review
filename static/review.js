@@ -9,6 +9,7 @@ const rows = document.querySelector("#rows");
 const count = document.querySelector("#row-count");
 const message = document.querySelector("#message");
 const result = document.querySelector(".result");
+const resultPanels = result.querySelectorAll(".metrics, .table-panel");
 const batch = document.querySelector("#batch-name");
 const filters = [...document.querySelectorAll("[data-filter]")];
 const pager = document.querySelector("#pager");
@@ -104,6 +105,10 @@ async function loadReport(source) {
   pending?.abort();
   const controller = new AbortController();
   pending = controller;
+  report = null;
+  batch.textContent = source?.name ?? "Sample operations log";
+  for (const panel of resultPanels) panel.hidden = true;
+  download.disabled = true;
   submit.disabled = true;
   result.setAttribute("aria-busy", "true");
   showMessage(source ? "Reviewing CSV…" : "Loading sample…");
@@ -118,15 +123,18 @@ async function loadReport(source) {
     if (!response.ok || !data) throw new Error(data?.detail || "The review couldn’t finish. Try again.");
     if (controller.signal.aborted) return;
     report = data;
-    batch.textContent = source ? source.name : "Sample operations log";
     for (const [name, value] of Object.entries({ total: report.total, ...report.counts })) {
       document.getElementById(name).textContent = value.toLocaleString();
     }
     filterRows("all");
+    for (const panel of resultPanels) panel.hidden = false;
     download.disabled = !report.counts.ready;
     showMessage(report.storage === "unavailable" ? "Review complete. The cloud summary could not be saved." : "");
   } catch (error) {
-    if (!controller.signal.aborted) showMessage(error instanceof Error ? error.message : "The review couldn’t finish.", true);
+    if (!controller.signal.aborted) {
+      const detail = error instanceof Error ? error.message : "The review couldn’t finish.";
+      showMessage(`${source ? "File not reviewed." : "Sample unavailable."} ${detail}`, true);
+    }
   } finally {
     if (pending === controller) {
       pending = null;
