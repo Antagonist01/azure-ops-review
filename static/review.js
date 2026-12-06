@@ -3,6 +3,9 @@ const zone = document.querySelector("#drop-zone");
 const fileLabel = document.querySelector("#file-label");
 const form = document.querySelector("#upload-form");
 const submit = document.querySelector("#submit");
+const mappingForm = document.querySelector("#column-mapping");
+const mappingFields = [...mappingForm.querySelectorAll("select")];
+const mappingStatus = document.querySelector("#mapping-status");
 const sample = document.querySelector("#sample");
 const download = document.querySelector("#download");
 const downloadLabel = document.querySelector("#download-label");
@@ -23,17 +26,71 @@ const labels = { ready: "Ready", review: "Needs review", duplicate: "Duplicate" 
 const exportScopes = { all: "all", ready: "ready", review: "needs review", duplicate: "duplicates" };
 let report;
 let selectedFile;
+let suggestedColumns;
+let inspecting;
 let filter = "all";
 let page = 1;
 let pending;
 
-function selectFile(value) {
+function showMappingStatus(text, error = false) {
+  mappingStatus.hidden = !text;
+  mappingStatus.textContent = text;
+  mappingStatus.classList.toggle("error", error);
+}
+
+function updateSubmit() {
+  const selections = mappingFields.map(field => field.value);
+  const complete = !mappingForm.hidden && selections.every(Boolean);
+  const repeated = complete && new Set(selections).size !== selections.length;
+  submit.disabled = !selectedFile || !!pending || !complete || repeated;
+  if (!mappingForm.hidden) {
+    showMappingStatus(repeated ? "Choose a different column for each field." : "", repeated);
+  }
+}
+
+async function selectFile(value) {
+  inspecting?.abort();
   selectedFile = value;
+  suggestedColumns = undefined;
+  mappingForm.hidden = true;
   fileLabel.textContent = value?.name ?? "Choose or drop a CSV";
-  submit.disabled = !value || !!pending;
+  showMappingStatus(value ? "Reading column names…" : "");
+  updateSubmit();
+  if (!value) return;
+
+  const controller = new AbortController();
+  inspecting = controller;
+  try {
+    if (value.size > 512 * 1024) throw new Error("Choose a CSV file under 512 KB.");
+    const response = await fetch("/api/columns", { method: "POST", body: value, signal: controller.signal });
+    const data = await response.json().catch(() => null);
+    if (controller.signal.aborted) return;
+    if (!response.ok || !data) throw new Error(data?.detail || "Couldn’t read the columns. Choose the file again.");
+    suggestedColumns = data.suggested;
+    const names = new Set();
+    const duplicateNames = new Set();
+    for (const name of data.columns.map(name => name.trim())) {
+      if (names.has(name)) duplicateNames.add(name);
+      names.add(name);
+    }
+    for (const field of mappingFields) {
+      field.replaceChildren(new Option("Choose a column", ""));
+      data.columns.forEach((name, index) => {
+        const label = name.trim();
+        const option = label && !duplicateNames.has(label) ? label : `${label || "Unnamed"} (column ${index + 1})`;
+        field.add(new Option(option, index));
+      });
+      field.value = suggestedColumns[field.dataset.field] ?? "";
+    }
+    mappingForm.hidden = false;
+    updateSubmit();
+  } catch (error) {
+    if (!controller.signal.aborted) showMappingStatus(error.message, true);
+  }
 }
 
 file.addEventListener("change", () => selectFile(file.files[0]));
+mappingForm.addEventListener("change", updateSubmit);
 zone.addEventListener("dragover", event => {
   event.preventDefault();
   zone.classList.add("dragging");
@@ -117,7 +174,7 @@ for (const option of filters) {
 previous.addEventListener("click", () => { page -= 1; renderRows(); });
 next.addEventListener("click", () => { page += 1; renderRows(); });
 
-async function loadReport(source) {
+async function loadReport(source, mapping) {
   pending?.abort();
   const controller = new AbortController();
   pending = controller;
@@ -134,6 +191,7 @@ async function loadReport(source) {
     const response = await fetch(source ? "/api/review" : "/api/sample", {
       method: source ? "POST" : "GET",
       body: source,
+      headers: mapping ? { "X-Column-Mapping": mapping.join(",") } : undefined,
       signal: controller.signal,
     });
     const data = await response.json().catch(() => null);
@@ -155,14 +213,17 @@ async function loadReport(source) {
     if (pending === controller) {
       pending = null;
       result.setAttribute("aria-busy", "false");
-      submit.disabled = !selectedFile;
+      updateSubmit();
     }
   }
 }
 
 form.addEventListener("submit", event => {
   event.preventDefault();
-  if (selectedFile) loadReport(selectedFile);
+  if (submit.disabled) return;
+  const mapping = mappingFields.map(field => Number(field.value));
+  const changed = mappingFields.some((field, index) => mapping[index] !== suggestedColumns[field.dataset.field]);
+  loadReport(selectedFile, changed ? mapping : undefined);
 });
 sample.addEventListener("click", () => loadReport());
 download.addEventListener("click", () => {

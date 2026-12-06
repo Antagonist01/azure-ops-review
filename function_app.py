@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from review import MAX_BYTES, SAMPLE, review_csv
+from review import COLUMNS, MAX_BYTES, SAMPLE, inspect_csv, review_csv
 from storage import save_summary
 
 STATIC = Path(__file__).parent / "static"
@@ -36,17 +36,38 @@ def sample_csv():
     })
 
 
-@web.post("/api/review")
-async def review(request: Request):
+async def read_csv_body(request: Request) -> bytes:
     data = bytearray()
     async for chunk in request.stream():
         if len(chunk) + len(data) > MAX_BYTES:
             raise HTTPException(status_code=413, detail="Choose a CSV file under 512 KB.")
         data.extend(chunk)
-    raw = bytes(data)
+    return bytes(data)
+
+
+@web.post("/api/columns")
+async def columns(request: Request):
     try:
-        report = review_csv(raw)
+        columns = inspect_csv(await read_csv_body(request))
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
-    report["storage"] = await run_in_threadpool(save_summary, raw, report)
+    return JSONResponse(columns, headers={"Cache-Control": "no-store"})
+
+
+@web.post("/api/review")
+async def review(request: Request):
+    raw = await read_csv_body(request)
+    mapping = None
+    try:
+        if "x-column-mapping" in request.headers:
+            selection = request.headers["x-column-mapping"].split(",")
+            if len(selection) != len(COLUMNS) or any(
+                not value.isascii() or not value.isdecimal() or len(value) > 6 for value in selection
+            ):
+                raise ValueError("Select one CSV column for each required field.")
+            mapping = tuple(map(int, selection))
+        report = review_csv(raw, mapping)
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    report["storage"] = await run_in_threadpool(save_summary, raw, report, mapping)
     return JSONResponse(report, headers={"Cache-Control": "no-store"})

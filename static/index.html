@@ -25,9 +25,9 @@
     <div class="workspace">
       <section class="upload-card" aria-labelledby="upload-title">
         <h2 id="upload-title">Upload an operations CSV</h2>
-        <p id="upload-guide">Use a UTF‑8 work log with the four columns below. Extra columns are kept in the export.</p>
+        <p id="upload-guide">Use a UTF‑8 work log with the four fields below. You can match them to your own column names. Extra columns are kept in the export.</p>
         <div class="required">
-          <h3>Required column names</h3>
+          <h3>Required fields</h3>
           <ul><li>record_id</li><li>occurred_on</li><li>team</li><li>duration_minutes</li></ul>
           <a class="sample-link" href="/api/sample.csv" download>Download sample CSV <span aria-hidden="true">↓</span></a>
         </div>
@@ -38,6 +38,14 @@
             <strong id="file-label">Choose or drop a CSV</strong>
             <small>Up to 512 KB · 2,000 records</small>
           </label>
+          <fieldset id="column-mapping" hidden>
+            <legend>Match your columns</legend>
+            <div><label for="map-record">Record ID</label><select id="map-record" data-field="record_id"></select></div>
+            <div><label for="map-date">Date</label><select id="map-date" data-field="occurred_on"></select></div>
+            <div><label for="map-team">Team</label><select id="map-team" data-field="team"></select></div>
+            <div><label for="map-duration">Duration (minutes)</label><select id="map-duration" data-field="duration_minutes"></select></div>
+          </fieldset>
+          <p id="mapping-status" role="status" hidden></p>
           <button id="submit" class="primary" disabled>Review CSV <span aria-hidden="true">→</span></button>
         </form>
         <button id="sample" class="text-button" type="button">Review the sample instead</button>

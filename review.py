@@ -25,31 +25,63 @@ OPS-111,2026-11-30,Platform,9
 """
 
 
-def review_csv(data: bytes) -> dict:
+def csv_reader(data: bytes):
     if len(data) > MAX_BYTES:
         raise ValueError("Choose a CSV file under 512 KB.")
     try:
-        reader = csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
-        header = next(reader, [])
-        column_names = [value.strip().lower() for value in header]
-        if not set(COLUMNS).issubset(column_names):
-            raise ValueError(
-                "The four required operations columns must be present. Download the sample CSV to check their names."
-            )
-        if any(column_names.count(column) > 1 for column in COLUMNS):
-            raise ValueError("Use each required operations column name only once.")
+        return csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
+    except UnicodeDecodeError:
+        raise ValueError("Save the file as a UTF-8 CSV and try again.") from None
 
-        rows = []
-        source_rows = []
+
+def csv_columns(reader) -> tuple[list[str], dict[str, int]]:
+    try:
+        header = next(reader, [])
+    except csv.Error:
+        raise ValueError("Check the CSV header for an unclosed quote or an unusually large field.") from None
+    if not any(value.strip() for value in header):
+        raise ValueError("The first row must contain the column names.")
+
+    matches = {field: [] for field in COLUMNS}
+    for index, value in enumerate(header):
+        field = value.strip().lower()
+        if field in matches:
+            matches[field].append(index)
+    return header, {field: indexes[0] for field, indexes in matches.items() if len(indexes) == 1}
+
+
+def inspect_csv(data: bytes) -> dict:
+    header, suggested = csv_columns(csv_reader(data))
+    return {"columns": header, "suggested": suggested}
+
+
+def review_csv(data: bytes, mapping: tuple[int, ...] | None = None) -> dict:
+    reader = csv_reader(data)
+    header, suggested = csv_columns(reader)
+    if mapping is None:
+        normalized = [value.strip().lower() for value in header]
+        if any(normalized.count(field) > 1 for field in COLUMNS):
+            raise ValueError("Use each required operations column name only once, or map the columns.")
+        if len(suggested) != len(COLUMNS):
+            raise ValueError(
+                "The four required operations columns must be present. Map your columns or use the sample CSV."
+            )
+        mapping = tuple(suggested[field] for field in COLUMNS)
+    if len(mapping) != len(COLUMNS) or len(set(mapping)) != len(COLUMNS) or any(
+        index < 0 or index >= len(header) for index in mapping
+    ):
+        raise ValueError("Choose a different CSV column for each of the four required fields.")
+
+    rows = []
+    source_rows = []
+    try:
         for number, cells in enumerate(reader, start=2):
             if not any(cell.strip() for cell in cells):
                 continue
             if len(rows) >= MAX_ROWS:
                 raise ValueError("Split the file into batches of up to 2,000 records.")
-            rows.append(review_row(number, column_names, cells))
+            rows.append(review_row(number, len(header), mapping, cells))
             source_rows.append(cells)
-    except UnicodeDecodeError:
-        raise ValueError("Save the file as a UTF-8 CSV and try again.") from None
     except csv.Error:
         raise ValueError("Check the CSV for an unclosed quote or an unusually large field.") from None
 
@@ -58,6 +90,7 @@ def review_csv(data: bytes) -> dict:
 
     counts = Counter(row["record_id"] for row in rows if RECORD_ID.fullmatch(row["record_id"]))
     rows_by_status = {"ready": [], "review": [], "duplicate": []}
+    review_details = []
     for row, cells in zip(rows, source_rows, strict=True):
         repeated = counts[row["record_id"]] > 1
         status = "review" if row["issues"] else "duplicate" if repeated else "ready"
@@ -65,6 +98,8 @@ def review_csv(data: bytes) -> dict:
             row["issues"].append("This record ID appears more than once.")
         row["status"] = status
         rows_by_status[status].append(cells)
+        if status == "review":
+            review_details.append([str(row["row"]), " ".join(row["issues"])])
 
     return {
         "total": len(rows),
@@ -73,20 +108,18 @@ def review_csv(data: bytes) -> dict:
         "clean_csv": write_csv(header, rows_by_status["ready"]),
         "exports": {
             "all": write_csv(header, source_rows),
-            "review": write_csv(header, rows_by_status["review"]),
+            "review": write_review_csv(header, rows_by_status["review"], review_details),
             "duplicate": write_csv(header, rows_by_status["duplicate"]),
         },
     }
 
 
-def review_row(number: int, header: list[str], cells: list[str]) -> dict:
-    values = dict(zip(header, (cell.strip() for cell in cells)))
-    record_id = values.get("record_id", "")
-    occurred_on = values.get("occurred_on", "")
-    team = values.get("team", "")
-    duration = values.get("duration_minutes", "")
+def review_row(number: int, width: int, mapping: tuple[int, ...], cells: list[str]) -> dict:
+    record_id, occurred_on, team, duration = (
+        cells[index].strip() if index < len(cells) else "" for index in mapping
+    )
     issues = []
-    if len(cells) != len(header):
+    if len(cells) != width:
         issues.append("The row has the wrong number of columns.")
     if not RECORD_ID.fullmatch(record_id):
         issues.append("Enter a record ID using up to 48 letters, numbers, periods, dashes, or underscores.")
@@ -105,6 +138,26 @@ def review_row(number: int, header: list[str], cells: list[str]) -> dict:
         "row": number, "record_id": record_id[:80], "occurred_on": occurred_on[:30],
         "team": team[:80], "duration_minutes": int(duration) if valid_duration else None, "issues": issues,
     }
+
+
+def write_review_csv(header: list[str], rows: list[list[str]], details: list[list[str]]) -> str:
+    width = max(len(header), max(map(len, rows), default=0))
+    export_header = header.copy()
+    used_names = {name.strip().lower() for name in header}
+    extra_names = [f"ops_review_extra_{i}" for i in range(1, width - len(header) + 1)]
+    for name in [*extra_names, "ops_review_row", "ops_review_issues"]:
+        unique = name
+        suffix = 2
+        while unique in used_names:
+            unique = f"{name}_{suffix}"
+            suffix += 1
+        used_names.add(unique)
+        export_header.append(unique)
+
+    return write_csv(export_header, [
+        [*cells, *([""] * (width - len(cells))), *notes]
+        for cells, notes in zip(rows, details, strict=True)
+    ])
 
 
 def spreadsheet_text(value: str) -> str:

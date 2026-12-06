@@ -24,12 +24,14 @@ def report_container() -> ContainerClient | None:
     return None
 
 
-def save_summary(data: bytes, report: dict) -> str:
+def save_summary(data: bytes, report: dict, mapping: tuple[int, ...] | None = None) -> str:
     try:
         container = report_container()
         if container is None:
             return "local"
         batch = hashlib.sha256(data).hexdigest()
+        if mapping is not None:
+            batch += "-" + "-".join(map(str, mapping))
         summary = {
             "reviewed_at": datetime.now(timezone.utc).isoformat(),
             "total": report["total"],
