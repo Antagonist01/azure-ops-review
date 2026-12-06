@@ -1,0 +1,32 @@
+# Ops Review
+
+Ops Review checks an operations CSV for invalid dates, missing values, and duplicate record IDs. Filter the results by status and export the ready rows for reporting. The built-in sample uses synthetic work logs.
+
+## Run locally
+
+Use Python 3.12 or newer.
+
+```sh
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt uvicorn httpx2
+.venv/bin/python -m uvicorn function_app:web --host 127.0.0.1 --port 8000
+```
+
+Open http://127.0.0.1:8000. Download the sample CSV or use the sample review on the page. Uploads accept UTF‑8 files up to 512 KB and 2,000 data rows. The expected columns are `record_id`, `occurred_on`, `team`, and `duration_minutes`.
+
+Run the checks with `.venv/bin/python -m unittest discover -s tests -v`.
+
+## Azure setup
+
+1. Create a Linux Azure Function App with the Python 3.12 runtime and a storage account on the approved student subscription. The Function App serves the dashboard and the review API.
+2. Require Microsoft Entra sign-in in the Function App’s **Authentication** settings before exposing it to real uploads. Grant access to the users who should be able to run a review.
+3. To retain batch statistics, create a private Blob Storage container named `review-summaries`. Enable the Function App’s system-assigned managed identity and grant it **Storage Blob Data Contributor** on that container. Set `REPORT_BLOB_ACCOUNT_URL` to the account blob endpoint. Set `REPORT_BLOB_CONTAINER` only for a different container name.
+4. Publish the project using Azure Functions Core Tools. Confirm that signed-out visitors are asked to sign in, then review the synthetic sample on the deployed app.
+
+The upload is processed in memory. Blob Storage retains the review timestamp, record count, and counts by status when enabled. It uses a batch fingerprint to make repeated uploads safe. The browser receives the detailed review and ready-row CSV. The app can still return a review if summary storage is unavailable.
+
+For local Blob testing, provision the same container in Azurite and set `REPORT_BLOB_CONNECTION_STRING=UseDevelopmentStorage=true` before starting the app.
+
+## Change notes
+
+Added the initial CSV review dashboard, a Python Azure Functions entry point, and optional aggregate summaries in Azure Blob Storage. By Codex (GPT-6; reasoning: not exposed).

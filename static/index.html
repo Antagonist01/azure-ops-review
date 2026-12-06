@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f1eb">
+  <title>Ops Review · CSV validation</title>
+  <link rel="stylesheet" href="/static/styles.css">
+  <script src="/static/review.js" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/" aria-label="Ops Review home">
+      <span class="brand-mark" aria-hidden="true">✓</span>
+      Ops Review
+    </a>
+    <a class="sample-link" href="/api/sample.csv" download>Download sample CSV <span aria-hidden="true">↓</span></a>
+  </header>
+
+  <main>
+    <section class="intro" aria-labelledby="title">
+      <h1 id="title">Review an<br>operations CSV.</h1>
+      <p>Find duplicates and invalid rows, then export the records that are ready to use.</p>
+    </section>
+
+    <div class="workspace">
+      <section class="upload-card" aria-labelledby="upload-title">
+        <h2 id="upload-title">Upload a batch</h2>
+        <p>Use the sample template or upload a UTF‑8 CSV with the same four columns.</p>
+        <form id="upload-form">
+          <label id="drop-zone" class="drop-zone">
+            <input id="file" type="file" accept=".csv,text/csv">
+            <span class="upload-mark" aria-hidden="true">↑</span>
+            <strong id="file-label">Choose or drop a CSV</strong>
+            <small>Up to 512 KB · 2,000 records</small>
+          </label>
+          <button id="submit" class="primary" disabled>Review CSV <span aria-hidden="true">→</span></button>
+        </form>
+        <button id="sample" class="text-button" type="button">Review the sample instead</button>
+        <div class="required">
+          <h3>Required columns</h3>
+          <ul><li>record_id</li><li>occurred_on</li><li>team</li><li>duration_minutes</li></ul>
+        </div>
+      </section>
+
+      <section class="result" aria-labelledby="result-title" aria-busy="true">
+        <header class="result-header">
+          <div>
+            <h2 id="result-title">Batch review</h2>
+            <p id="batch-name">Loading sample</p>
+          </div>
+          <button id="download" class="secondary" type="button" disabled>Export ready rows <span aria-hidden="true">↓</span></button>
+        </header>
+        <p id="message" role="status" hidden></p>
+        <div class="metrics" aria-label="Review summary">
+          <div class="metric"><span>Records</span><strong id="total">—</strong></div>
+          <div class="metric ready"><span>Ready</span><strong id="ready">—</strong></div>
+          <div class="metric review"><span>Needs review</span><strong id="review">—</strong></div>
+          <div class="metric duplicate"><span>Duplicate IDs</span><strong id="duplicate">—</strong></div>
+        </div>
+        <div class="table-panel">
+          <div class="table-tools">
+            <div class="filters" role="group" aria-label="Filter results">
+              <button type="button" data-filter="all" aria-pressed="true">All</button>
+              <button type="button" data-filter="ready" aria-pressed="false">Ready</button>
+              <button type="button" data-filter="review" aria-pressed="false">Needs review</button>
+              <button type="button" data-filter="duplicate" aria-pressed="false">Duplicates</button>
+            </div>
+            <p id="row-count" aria-live="polite"></p>
+          </div>
+          <div class="table-wrap" tabindex="0" aria-label="Review results table">
+            <table>
+              <thead><tr><th scope="col">Row</th><th scope="col">Record</th><th scope="col">Team</th><th scope="col">Date</th><th scope="col">Minutes</th><th scope="col">Status</th><th scope="col">Issues</th></tr></thead>
+              <tbody id="rows"></tbody>
+            </table>
+          </div>
+          <nav id="pager" class="pager" aria-label="Review pages" hidden>
+            <button id="previous" class="secondary" type="button">Previous</button>
+            <span id="page-number"></span>
+            <button id="next" class="secondary" type="button">Next</button>
+          </nav>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
