@@ -38,18 +38,31 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+      - name: Check for newer changes on main
+        id: revision
+        shell: bash
+        run: |
+          main_revision="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          if [[ "$main_revision" == "$GITHUB_SHA" ]]; then
+            echo 'current=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'A newer main revision will deploy through its own workflow.'
+          fi
       - uses: azure/login@8216e11d8cd9b42fe925c852af8e76311ff067ac # v2
+        if: steps.revision.outputs.current == 'true'
         with:
           client-id: ${{ vars.AZURE_CLIENT_ID }}
           tenant-id: ${{ vars.AZURE_TENANT_ID }}
           subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
       - uses: Azure/functions-action@c27ade7ab0db7a7005f1ee0c6aed9fae27ca4249 # v1
+        if: steps.revision.outputs.current == 'true'
         with:
           app-name: ops-review-dev-antagonist
           package: .
           respect-funcignore: true
           remote-build: true
       - name: Check the deployed CSV API
+        if: steps.revision.outputs.current == 'true'
         run: |
           set -o pipefail
           curl --fail --silent --show-error --retry 8 --retry-all-errors --max-time 25 \
