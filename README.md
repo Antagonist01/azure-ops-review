@@ -16,6 +16,8 @@ Open http://127.0.0.1:8000. Upload a UTF-8 CSV or Excel `.xlsx` workbook up to 5
 
 Each imported column gets an editable rule. Match its name to the spreadsheet header, choose Text, ID, Date, Email, Number, or a non-negative Whole number, then choose whether values are Required or Unique. Header matching ignores case and surrounding spaces. Add or remove rules to choose which columns are checked, up to 50 columns. Extra columns stay in the output. Text rules check presence when Required is selected. Use more specific types for format checks.
 
+On mobile, open **Validation rules** to edit these checks in a separate panel. Edits stay in place when you close it. Desktop keeps the inline editor.
+
 The built-in operations sample starts with four rules. Any duplicate value in a column marked Unique is flagged. A row with invalid values goes to Needs review, including its duplicate warnings.
 
 Each CSV export includes all rows matching the selected filter and keeps the source columns. Needs review adds original row numbers and the reasons for each flag. Correct those values, then upload again. Excel dates are read as calendar dates. Formula cells must be replaced with their calculated values before review. Exported cells that could be interpreted as spreadsheet formulas receive an apostrophe. Excel import preserves cell values, while CSV exports contain plain data.
@@ -37,6 +39,7 @@ For local Blob testing, provision the same container in Azurite and set `REPORT_
 
 ## Change notes
 
+- Moved mobile validation rules into a button-opened panel to shorten the upload screen. Desktop keeps its existing layout.
 - Replaced fixed field mapping with editable validation rules, added Excel worksheet import, and made result columns follow the file headers. IDs stay on one line on wider screens, and mobile results show each value beneath its header label.
 
 - Added column mapping, original row numbers and reasons in the Needs review export, and automated Azure deployments from GitHub.

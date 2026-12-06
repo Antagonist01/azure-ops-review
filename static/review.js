@@ -5,6 +5,25 @@ const form = document.querySelector("#upload-form");
 const submit = document.querySelector("#submit");
 const rulesPanel = document.querySelector("#column-rules");
 const addRule = document.querySelector("#add-rule");
+const rulesDialog = document.querySelector("#rules-dialog");
+const rulesEditor = document.querySelector("#rules-editor");
+const mobileRules = window.matchMedia("(max-width: 730px)");
+document.querySelector("#open-rules").addEventListener("click", () => {
+  if (!mobileRules.matches) return;
+  document.querySelector("#rules-dialog-content").append(rulesEditor);
+  rulesDialog.showModal();
+  document.body.classList.add("rules-open");
+});
+for (const id of ["close-rules", "done-rules"]) {
+  document.getElementById(id).addEventListener("click", () => rulesDialog.close());
+}
+rulesDialog.addEventListener("close", () => {
+  document.querySelector("#rules-home").append(rulesEditor);
+  document.body.classList.remove("rules-open");
+});
+mobileRules.addEventListener("change", () => {
+  if (!mobileRules.matches && rulesDialog.open) rulesDialog.close();
+});
 const sheetField = document.querySelector("#sheet-field");
 const sheetSelect = document.querySelector("#sheet");
 const mappingStatus = document.querySelector("#mapping-status");
@@ -104,6 +123,7 @@ function updateSubmit() {
   const invalid = !rules.length || names.some(name => !available.includes(name)) || new Set(names).size !== names.length;
   submit.disabled = !selectedFile || !!pending || !!inspecting || invalid;
   addRule.disabled = rules.length >= 50;
+  document.querySelector("#rule-count").textContent = `(${rules.length})`;
   if (selectedFile && !inspecting) showMappingStatus(invalid ? "Each rule needs a different header name from your file." : "");
 }
 

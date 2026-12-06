@@ -150,7 +150,25 @@ table { width: max-content; min-width: 100%; }
 th, td { max-width: 280px; }
 td.data-cell { white-space: nowrap; overflow-wrap: normal; max-width: none; }
 .record-issues { max-width: 360px; white-space: normal; }
+#open-rules { display: none; }
+#rules-dialog { width: min(560px, calc(100% - 24px)); max-height: calc(100dvh - 24px); padding: 0; color: var(--ink); background: #e7eddc; border: 1px solid #cedbbb; border-radius: 14px; }
+#rules-dialog::backdrop { background: rgb(23 32 25 / .5); }
+.rules-dialog-layout { display: flex; flex-direction: column; max-height: calc(100dvh - 26px); }
+.rules-dialog-header, .rules-dialog-footer { flex-shrink: 0; padding: 14px 16px; }
+.rules-dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #cedbbb; }
+.rules-dialog-header button { min-width: 44px; min-height: 44px; }
+#rules-dialog-content { overflow-y: auto; overscroll-behavior: contain; padding: 0 16px; }
+#rules-dialog #rule-guide { color: var(--muted); font-size: .87rem; line-height: 1.5; }
+#rules-dialog .rules-toolbar h3 { display: none; }
+#rules-dialog .rules-toolbar { justify-content: flex-end; }
+#rules-dialog #column-rules { max-height: none; overflow: visible; scrollbar-gutter: auto; }
+.rules-dialog-footer { border-top: 1px solid #cedbbb; }
+.rules-dialog-footer .primary { margin: 0; min-height: 44px; justify-content: center; }
+body.rules-open { overflow: hidden; }
 @media (max-width: 730px) {
+  #rules-home { display: none; }
+  #open-rules { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 44px; margin-top: 14px; text-align: left; }
+  #rule-count { margin-left: auto; color: var(--muted); }
   .workspace { grid-template-columns: minmax(0, 1fr); }
   table, tbody { width: 100%; }
   tbody tr { grid-template-columns: minmax(0, 1fr); gap: 10px; }

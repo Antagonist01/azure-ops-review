@@ -35,9 +35,17 @@
             <small>Up to 512 KB · 2,000 records</small>
           </label>
           <div id="sheet-field" hidden><label for="sheet">Worksheet</label><select id="sheet"></select></div>
-          <p id="rule-guide">Choose the column name, its expected type, and whether values must be filled in or unique.</p>
-          <div class="rules-toolbar"><h3>Validation rules</h3><button id="add-rule" class="secondary" type="button">Add column +</button></div>
-          <div id="column-rules"></div>
+          <button id="open-rules" class="secondary" type="button" aria-haspopup="dialog" aria-controls="rules-dialog">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h7m4 0h5M4 17h3m4 0h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+            Validation rules <span id="rule-count"></span>
+          </button>
+          <div id="rules-home">
+            <div id="rules-editor">
+              <p id="rule-guide">Choose the column name, its expected type, and whether values must be filled in or unique.</p>
+              <div class="rules-toolbar"><h3>Validation rules</h3><button id="add-rule" class="secondary" type="button">Add column +</button></div>
+              <div id="column-rules"></div>
+            </div>
+          </div>
           <p id="mapping-status" role="status" hidden></p>
           <button id="submit" class="primary" disabled>Review file <span aria-hidden="true">→</span></button>
         </form>
@@ -84,5 +92,17 @@
       </section>
     </div>
   </main>
+  <dialog id="rules-dialog" aria-labelledby="rules-title" aria-describedby="rule-guide">
+    <div class="rules-dialog-layout">
+      <header class="rules-dialog-header">
+        <h2 id="rules-title">Validation rules</h2>
+        <button id="close-rules" class="secondary" type="button" aria-label="Close validation rules" autofocus>✕</button>
+      </header>
+      <div id="rules-dialog-content"></div>
+      <footer class="rules-dialog-footer">
+        <button id="done-rules" class="primary" type="button">Done</button>
+      </footer>
+    </div>
+  </dialog>
 </body>
 </html>
