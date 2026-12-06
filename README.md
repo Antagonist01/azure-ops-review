@@ -12,7 +12,7 @@ python3 -m venv .venv
 .venv/bin/python -m uvicorn function_app:web --host 127.0.0.1 --port 8000
 ```
 
-Open http://127.0.0.1:8000. Download the sample CSV or use the sample review on the page. Uploads accept UTF‑8 files up to 512 KB and 2,000 data rows. The expected columns are `record_id`, `occurred_on`, `team`, and `duration_minutes`.
+Open http://127.0.0.1:8000. Download the sample CSV or use the sample review on the page. Uploads accept UTF‑8 files up to 512 KB and 2,000 data rows. Include `record_id`, `occurred_on`, `team`, and `duration_minutes` once each, in any order. The export keeps every column in its original order for ready rows. Cells that could be interpreted as spreadsheet formulas are prefixed with an apostrophe.
 
 Run the checks with `.venv/bin/python -m unittest discover -s tests -v`.
 

@@ -1,3 +1,5 @@
+import csv
+import io
 import json
 import unittest
 from unittest.mock import Mock, patch
@@ -6,7 +8,7 @@ from azure.core.exceptions import ResourceExistsError
 from fastapi.testclient import TestClient
 
 from function_app import app, web
-from review import MAX_BYTES, SAMPLE, clean_csv, review_csv
+from review import MAX_BYTES, SAMPLE, review_csv
 from storage import save_summary
 
 
@@ -14,7 +16,7 @@ class ReviewTests(unittest.TestCase):
     def test_sample_review_and_export(self):
         report = review_csv(SAMPLE)
         self.assertEqual(report["counts"], {"ready": 7, "review": 3, "duplicate": 2})
-        cleaned = clean_csv(report)
+        cleaned = report["clean_csv"]
         self.assertNotIn("OPS-105", cleaned)
         self.assertNotIn("OPS-106", cleaned)
         self.assertEqual(review_csv(cleaned.encode())["counts"], {"ready": 7, "review": 0, "duplicate": 0})
@@ -26,8 +28,8 @@ class ReviewTests(unittest.TestCase):
             "\"Research, West\",OPS-02,0,2026-12-02\n".encode(),
         )
         self.assertEqual(report["counts"], {"ready": 1, "review": 1, "duplicate": 0})
-        self.assertNotIn("SUM", clean_csv(report))
-        self.assertIn('"Research, West"', clean_csv(report))
+        self.assertNotIn("SUM", report["clean_csv"])
+        self.assertIn('"Research, West"', report["clean_csv"])
 
     def test_bad_header_empty_content_and_unclosed_quotes(self):
         for data in [
@@ -37,6 +39,12 @@ class ReviewTests(unittest.TestCase):
         ]:
             with self.subTest(data=data), self.assertRaises(ValueError):
                 review_csv(data)
+
+    def test_requires_each_operations_column_once(self):
+        with self.assertRaisesRegex(ValueError, "required operations columns"):
+            review_csv(b"record_id,team,occurred_on,equipment\nA,Production,2026-12-03,Truck\n")
+        with self.assertRaisesRegex(ValueError, "only once"):
+            review_csv(b"record_id,team,occurred_on,duration_minutes, RECORD_ID \nA,Production,2026-12-03,5,B\n")
 
 
 class ApiTests(unittest.TestCase):
@@ -58,6 +66,28 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.headers["cache-control"], "no-store")
         self.assertEqual(response.json()["storage"], "unavailable")
         self.assertIn("OPS-101", response.json()["clean_csv"])
+
+    def test_ready_export_preserves_extra_columns_in_source_order(self):
+        header = ["reference", "Team", "priority", "record_id", "owner", "duration_minutes",
+                  "occurred_on", "notes", "source", "location", "cost", "tag", "ticket", "shift"]
+        ready = ["0009", "Logistics", "High", "A-001", "Sam", "035", "2026-12-03",
+                 'Line 1, "quoted"\nLine 2', "manual", "N1", "17.20", "=1+1", "AB-11", "Day"]
+        invalid = ready.copy()
+        invalid[3] = "A-002"
+        invalid[5] = "unknown"
+        malformed = [*ready[:3], "A-003", *ready[4:-1]]
+        duplicate = [*ready[:3], "A-004", *ready[4:]]
+        source = io.StringIO(newline="")
+        csv.writer(source).writerows([header, ready, invalid, malformed, duplicate, duplicate])
+
+        response = self.client.post("/api/review", content=source.getvalue().encode())
+        self.assertEqual(response.status_code, 200)
+        report = response.json()
+        self.assertEqual(report["counts"], {"ready": 1, "review": 2, "duplicate": 2})
+        self.assertNotIn("reference", report["rows"][0])
+        expected = ready.copy()
+        expected[11] = "'=1+1"
+        self.assertEqual(list(csv.reader(io.StringIO(report["clean_csv"]))), [header, expected])
 
     def test_invalid_and_oversize_requests_do_not_save_a_summary(self):
         with patch("function_app.save_summary") as store:

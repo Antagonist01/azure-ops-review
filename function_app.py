@@ -6,7 +6,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 
-from review import MAX_BYTES, SAMPLE, clean_csv, review_csv
+from review import MAX_BYTES, SAMPLE, review_csv
 from storage import save_summary
 
 STATIC = Path(__file__).parent / "static"
@@ -26,9 +26,7 @@ async def index():
 
 @web.get("/api/sample")
 def sample():
-    report = review_csv(SAMPLE)
-    report["clean_csv"] = clean_csv(report)
-    return report
+    return review_csv(SAMPLE)
 
 
 @web.get("/api/sample.csv")
@@ -51,5 +49,4 @@ async def review(request: Request):
     except ValueError as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
     report["storage"] = await run_in_threadpool(save_summary, raw, report)
-    report["clean_csv"] = clean_csv(report)
     return JSONResponse(report, headers={"Cache-Control": "no-store"})

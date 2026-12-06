@@ -2,6 +2,7 @@ import csv
 import io
 import re
 from collections import Counter
+from collections.abc import Iterable
 from datetime import date
 
 COLUMNS = ("record_id", "occurred_on", "team", "duration_minutes")
@@ -30,19 +31,24 @@ def review_csv(data: bytes) -> dict:
         raise ValueError("Choose a CSV file under 512 KB.")
     try:
         reader = csv.reader(io.StringIO(data.decode("utf-8-sig"), newline=""), strict=True)
-        header = [value.strip().lower() for value in next(reader, [])]
-        if len(header) != len(COLUMNS) or set(header) != set(COLUMNS):
+        header = next(reader, [])
+        column_names = [value.strip().lower() for value in header]
+        if not set(COLUMNS).issubset(column_names):
             raise ValueError(
-                "This file uses a different format. Download the sample CSV and use its four column names."
+                "The four required operations columns must be present. Download the sample CSV to check their names."
             )
+        if any(column_names.count(column) > 1 for column in COLUMNS):
+            raise ValueError("Use each required operations column name only once.")
 
         rows = []
+        source_rows = []
         for number, cells in enumerate(reader, start=2):
             if not any(cell.strip() for cell in cells):
                 continue
             if len(rows) >= MAX_ROWS:
                 raise ValueError("Split the file into batches of up to 2,000 records.")
-            rows.append(review_row(number, header, cells))
+            rows.append(review_row(number, column_names, cells))
+            source_rows.append(cells)
     except UnicodeDecodeError:
         raise ValueError("Save the file as a UTF-8 CSV and try again.") from None
     except csv.Error:
@@ -61,7 +67,11 @@ def review_csv(data: bytes) -> dict:
         row["status"] = status
         totals[status] += 1
 
-    return {"total": len(rows), "counts": totals, "rows": rows}
+    ready_rows = (cells for row, cells in zip(rows, source_rows, strict=True) if row["status"] == "ready")
+    return {
+        "total": len(rows), "counts": totals, "rows": rows,
+        "clean_csv": clean_csv(header, ready_rows),
+    }
 
 
 def review_row(number: int, header: list[str], cells: list[str]) -> dict:
@@ -92,9 +102,17 @@ def review_row(number: int, header: list[str], cells: list[str]) -> dict:
     }
 
 
-def clean_csv(report: dict) -> str:
+def spreadsheet_text(value: str) -> str:
+    # Extra columns can contain arbitrary text, including spreadsheet formulas.
+    formula_prefixes = ("=", "+", "-", "@", "＝", "＋", "－", "＠")
+    if value.startswith(("\t", "\r", "\n")) or value.lstrip().startswith(formula_prefixes):
+        return "'" + value
+    return value
+
+
+def clean_csv(header: list[str], ready_rows: Iterable[list[str]]) -> str:
     target = io.StringIO(newline="")
-    writer = csv.DictWriter(target, fieldnames=COLUMNS, extrasaction="ignore")
-    writer.writeheader()
-    writer.writerows(row for row in report["rows"] if row["status"] == "ready")
+    writer = csv.writer(target)
+    writer.writerow(map(spreadsheet_text, header))
+    writer.writerows(map(spreadsheet_text, row) for row in ready_rows)
     return target.getvalue()
