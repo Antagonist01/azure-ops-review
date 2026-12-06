@@ -57,22 +57,29 @@ function renderRows() {
   rows.replaceChildren();
   for (const row of matching.slice(start, start + pageSize)) {
     const tr = rows.insertRow();
+    tr.setAttribute("role", "row");
     for (const value of [row.row, row.record_id, row.team, row.occurred_on, row.duration_minutes]) {
       tr.insertCell().textContent = value === "" || value == null ? "—" : value;
     }
-    const details = document.createElement("span");
-    details.className = "mobile-details";
-    details.textContent = [`Row ${row.row}`, row.team, row.occurred_on,
-      row.duration_minutes == null ? "" : `${row.duration_minutes} min`].filter(Boolean).join(" · ");
-    tr.cells[1].append(details);
+    tr.cells[1].className = "record-id";
     const badge = document.createElement("span");
     badge.className = `badge ${row.status}`;
     badge.textContent = labels[row.status];
-    tr.insertCell().append(badge);
-    tr.insertCell().textContent = row.issues.join(" ") || "—";
+    const status = tr.insertCell();
+    status.className = "record-status";
+    status.append(badge);
+    const issues = tr.insertCell();
+    issues.className = row.issues.length ? "record-issues" : "record-issues no-issues";
+    issues.textContent = row.issues.join(" ") || "—";
+    const details = tr.insertCell();
+    details.className = "mobile-details";
+    details.textContent = [row.team, row.occurred_on,
+      row.duration_minutes == null ? "" : `${row.duration_minutes} min`, `Row ${row.row}`].filter(Boolean).join(" · ");
   }
   if (!matching.length) {
-    const cell = rows.insertRow().insertCell();
+    const tr = rows.insertRow();
+    tr.setAttribute("role", "row");
+    const cell = tr.insertCell();
     cell.colSpan = 7;
     cell.textContent = report ? "No records match this filter." : "Upload a CSV or try the sample.";
   }
